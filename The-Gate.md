@@ -6,8 +6,8 @@ request does not meet an opinion the author could not have run first.
 
 ## v run tools/gate.vsh
 
-`v run tools/gate.vsh` runs six steps, each reporting on its own line, and
-exits zero only when all six pass.
+`v run tools/gate.vsh` runs seven steps, each reporting on its own line, and
+exits zero only when all seven pass.
 
 The formatting step runs `v fmt -verify .`, the same formatter every
 contributor runs. It refuses a file that is not formatted.
@@ -24,6 +24,13 @@ written in V, only that it has not started pulling C into the compiler.
 
 The build step runs `v -o <temp> .` into a temporary path. It refuses a tree
 that does not compile.
+
+The production build step runs `v -prod -o <temp> .`. It is a step of its own
+because `-prod` is not the plain build with optimizations on: it makes V's
+warnings into errors, so a construct the plain build reports and carries on
+past stops this one. That is how the tree stopped building at all once upstream
+marked `os.system` deprecated, which the compiler used for the external link
+and for `-run`.
 
 The tests step runs `v test .`.
 
@@ -83,7 +90,7 @@ v run tools/compliance.vsh --count                # print how many tests there a
 The runner refuses a test that does not build, a test that exits non-zero, a
 test that prints something other than the two lines the corpus prints on
 purpose, a test that expects a refusal the compiler does not make or an
-acceptance it does not give, a test file count below 1125, and a `monolithic.c`
+acceptance it does not give, a test file count below 1151, and a `monolithic.c`
 run that holds fewer than 906 checks. Both floors are floors and not equalities:
 adding tests needs no edit here, losing them is a failure. A test carrying a
 `requires-define: NAME` line is skipped unless `--define` names it, because
@@ -162,6 +169,22 @@ the vendored tcc. CI runs the harness and writes the numbers into the run
 summary, and nothing fails on them: a shared runner's wall time is not a
 budget to hold a pull request to. The speed gate appears when the self-build
 number exists ([[Roadmap]] M6).
+
+## The self compile
+
+`v . -o vcc1` builds this compiler with V, and `v . -cc vcc1 -o vcc` asks V to
+generate the same C again and hand it to the compiler it just built. That second
+command is the first link of the bootstrap chain: vcc reads and emits the C V
+writes for it, 110,838 lines of it, and the compiler that comes out runs. Both
+commands pass or CI fails, which makes this the milestone the tree was working
+toward rather than a record of how far it got.
+
+The line it used to stop at was `src.c:6166:135: unsupported: * takes int
+operands, and this one is a pointer`, and that was a parser bug rather than a
+missing back end: a declarator written after one whose initializer holds a cast
+was given the cast's type, so `unsigned long lb` read as `unsigned int` and the
+product it appears in was refused. The parser gives that specifier state back
+now. [[Roadmap]] M3 says what the chain needs next.
 
 ## tools/build.vsh, the front door
 
